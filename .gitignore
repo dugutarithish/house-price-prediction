@@ -40,3 +40,9 @@ dist/
 # Ignore all .pkl files (models, preprocessors, etc.)
 *.pkl
 
+
+.venv/
+.venv-linux/
+.venv-py311/
+.env
+__pycache__/
