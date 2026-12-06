@@ -23,7 +23,7 @@ jobs:
 
     env:
       MLFLOW_IMAGE: ghcr.io/mlflow/mlflow:v2.3.1
-      MLFLOW_TRACKING_URI: http://localhost:5555
+      MLFLOW_TRACKING_URI: http://127.0.0.1:5555
 
     steps:
       - name: Checkout code
@@ -84,9 +84,17 @@ jobs:
         run: |
           curl --fail \
             --retry 30 \
-            --retry-connrefused \
-            --retry-delay 2 \
-            http://localhost:5555/health
+            --retry-all-errors \
+            --retry-delay 5 \
+            --connect-timeout 5 \
+            --max-time 10 \
+            "$MLFLOW_TRACKING_URI/health"
+
+      - name: Debug MLflow server
+        if: failure()
+        run: |
+          docker ps -a
+          docker logs mlflow-server || true
 
       - name: Train models
         run: |
@@ -97,7 +105,7 @@ jobs:
             --mlflow-tracking-uri "$MLFLOW_TRACKING_URI"
 
       - name: Upload trained models
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: trained-models
           path: models/trained/
@@ -106,13 +114,14 @@ jobs:
       - name: Cleaning up MLflow server
         if: always()
         run: |
-          docker logs mlflow-server > mlflow-storage/server.log 2>&1 || true
+          mkdir -p mlflow-storage
           docker stop mlflow-server || true
+          docker logs mlflow-server > mlflow-storage/server.log 2>&1 || true
           docker rm mlflow-server || true
 
       - name: Upload MLflow results
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: mlflow-results
           path: mlflow-storage/
