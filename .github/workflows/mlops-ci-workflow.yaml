@@ -1,3 +1,4 @@
+
 name: MLOps CI
 
 on:
@@ -20,6 +21,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
 
+    env:
+      MLFLOW_IMAGE: ghcr.io/mlflow/mlflow:v2.3.1
+      MLFLOW_TRACKING_URI: http://localhost:5555
+
     steps:
       - name: Checkout code
         uses: actions/checkout@v6
@@ -41,7 +46,74 @@ jobs:
       - name: Run tests
         run: python -m pytest tests/ -v
 
+      - name: Create required directories
+        run: |
+          mkdir -p data/processed
+          mkdir -p models/trained
+          mkdir -p mlflow-storage
 
-        
+      - name: Run Data Processing
+        run: |
+          python src/data/run_processing.py
 
-        
+      - name: Do Feature Engineering
+        run: |
+          python src/features/engineer.py \
+            --input data/processed/cleaned_house_data.csv \
+            --output data/processed/featured_house_data.csv \
+            --preprocessor models/trained/preprocessor.pkl
+
+      - name: Set up MLflow server
+        run: |
+          docker pull "$MLFLOW_IMAGE"
+
+          docker run -d \
+            --name mlflow-server \
+            -p 127.0.0.1:5555:5000 \
+            -v "$PWD/mlflow-storage:/mlflow-data" \
+            --entrypoint mlflow \
+            "$MLFLOW_IMAGE" \
+            server \
+            --host 0.0.0.0 \
+            --port 5000 \
+            --backend-store-uri sqlite:////mlflow-data/mlflow.db \
+            --serve-artifacts \
+            --artifacts-destination /mlflow-data/artifacts
+
+      - name: Wait for MLflow server
+        run: |
+          curl --fail \
+            --retry 30 \
+            --retry-connrefused \
+            --retry-delay 2 \
+            http://localhost:5555/health
+
+      - name: Train models
+        run: |
+          python src/models/train_model.py \
+            --config configs/model_config.yaml \
+            --data data/processed/featured_house_data.csv \
+            --models-dir models \
+            --mlflow-tracking-uri "$MLFLOW_TRACKING_URI"
+
+      - name: Upload trained models
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained-models
+          path: models/trained/
+          if-no-files-found: error
+
+      - name: Cleaning up MLflow server
+        if: always()
+        run: |
+          docker logs mlflow-server > mlflow-storage/server.log 2>&1 || true
+          docker stop mlflow-server || true
+          docker rm mlflow-server || true
+
+      - name: Upload MLflow results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mlflow-results
+          path: mlflow-storage/
+          if-no-files-found: warn
