@@ -118,7 +118,7 @@ jobs:
           docker stop mlflow-server || true
           docker logs mlflow-server > mlflow-storage/server.log 2>&1 || true
           docker rm mlflow-server || true
-            -
+            
       -  name: Login to Docker Hub
          uses: docker/login-action@v4
          with:
