@@ -1,0 +1,38 @@
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: fastapi-latency-autoscaler
+  namespace: default
+spec:
+  scaleTargetRef:
+    name: model
+
+  minReplicaCount: 1
+  maxReplicaCount: 5
+  pollingInterval: 30
+
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          stabilizationWindowSeconds: 300
+
+  triggers:
+    - type: prometheus
+      name: latency
+      metricType: Value
+      metadata:
+        serverAddress: http://prom-kube-prometheus-stack-prometheus.monitoring.svc:9090
+        query: |
+          (histogram_quantile(0.95,
+            sum by (le) (
+              rate(http_request_duration_seconds_bucket{service="model"}[1m])
+            )
+          ) >= 0) or vector(0)
+        threshold: "0.5"
+
+    - type: cpu
+      metricType: Utilization
+      metadata:
+        value: "50"
+

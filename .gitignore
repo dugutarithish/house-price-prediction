@@ -46,3 +46,10 @@ dist/
 .venv-py311/
 .env
 __pycache__/
+.grafana.log 
+. kube-ops-view.log  
+.model.log  
+.predict.json  
+.prometheus.log  
+.servicemonitor.yaml  
+.streamlit.log
