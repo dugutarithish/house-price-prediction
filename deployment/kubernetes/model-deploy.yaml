@@ -1,33 +1,36 @@
-
 apiVersion: apps/v1
 kind: Deployment
+
 metadata:
-  creationTimestamp: null
+  name: model
   labels:
     app: model
-  name: model
+
 spec:
   replicas: 1
+
   selector:
     matchLabels:
       app: model
-  strategy: {}
+
   template:
     metadata:
-      creationTimestamp: null
       labels:
         app: model
+
     spec:
       containers:
-        - image: initcron/house-price-model:latest
-          name: house-price-model
+        - name: house-price-model
+          image: rithishkumar/fastapi-house-price-predictor:v1.0.0
+
           ports:
             - containerPort: 8000
+
           resources:
             requests:
-              cpu: "50m"
-              memory: "64Mi"
-            limits:
               cpu: "100m"
-              memory: "128Mi"
-status: {}
+              memory: "256Mi"
+
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
