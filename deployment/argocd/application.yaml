@@ -1,0 +1,28 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: housepriceprediction
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/dugutarithish/house-price-prediction.git
+    targetRevision: clean-main
+    path: deployment/kubernetes
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: default
+  ignoreDifferences:
+    - group: apps
+      kind: Deployment
+      name: model
+      namespace: default
+      jsonPointers:
+        - /spec/replicas
+  syncPolicy:
+    automated:
+      enabled: true
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true
